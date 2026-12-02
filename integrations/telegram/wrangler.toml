@@ -4,6 +4,12 @@ compatibility_date = "2025-09-01"
 workers_dev = true
 preview_urls = false
 
+[observability]
+enabled = true
+
+[observability.logs]
+invocation_logs = false
+
 [vars]
 ALLOWED_ORIGIN = "https://samandarmansurkhodjaev2713.github.io"
 

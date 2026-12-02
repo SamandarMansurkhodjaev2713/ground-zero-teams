@@ -129,6 +129,7 @@ export class LeadInbox {
       const { messageId, retryAfter, uncertain } = await sendTelegram(row, this.env);
       if (messageId) {
         this.sql.exec('UPDATE leads SET message_id = ? WHERE id = ?', messageId, row.id);
+        console.info('ground_zero_telegram_delivered', row.id, messageId);
       } else if (uncertain) {
         console.warn('ground_zero_telegram_delivery_uncertain', row.id);
       } else {
@@ -151,6 +152,12 @@ export class LeadInbox {
   }
 }
 
+function tashkentTime(timestamp) {
+  // Uzbekistan uses UTC+05:00 year-round.
+  const local = new Date(timestamp + 5 * 60 * MINUTE).toISOString();
+  return local.slice(0, 10).split('-').reverse().join('.') + ' ' + local.slice(11, 16);
+}
+
 async function sendTelegram(row, env) {
   if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) return {};
   const lead = JSON.parse(row.payload);
@@ -158,24 +165,28 @@ async function sendTelegram(row, env) {
     'Ground Zero · Корпоративная заявка', '',
     'Имя и фамилия: ' + lead.fullName, 'Телефон: ' + lead.phone, 'Компания: ' + lead.company,
     'Желаемая площадь: ' + lead.area + ' м²', 'Согласие на обработку данных: да',
-    'Получена: ' + new Intl.DateTimeFormat('ru-RU', {
-      timeZone: 'Asia/Tashkent', dateStyle: 'short', timeStyle: 'short',
-    }).format(row.created) + ' (Ташкент)', 'ID: ' + row.id,
+    'Получена: ' + tashkentTime(row.created) + ' (Ташкент)', 'ID: ' + row.id,
   ].join('\n');
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
   try {
     const response = await fetch('https://api.telegram.org/bot' + env.TELEGRAM_BOT_TOKEN + '/sendMessage', {
-      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(8000),
+      method: 'POST', redirect: 'manual', signal: controller.signal,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT_ID, text, link_preview_options: { is_disabled: true } }),
     });
-    const data = await response.json();
-    if (response.ok && data.ok && Number.isSafeInteger(data.result?.message_id)) return { messageId: data.result.message_id };
-    if (data.error_code === 429 && Number.isSafeInteger(data.parameters?.retry_after)) {
+    const data = await response.json().catch(() => null);
+    if (response.ok && data?.ok && Number.isSafeInteger(data.result?.message_id)) return { messageId: data.result.message_id };
+    if (data?.error_code === 429 && Number.isSafeInteger(data.parameters?.retry_after)) {
       return { retryAfter: data.parameters.retry_after * 1000 };
     }
-    if (data.ok === false && [400, 401, 403, 404, 429].includes(data.error_code)) return {};
-  } catch {
-    // Transport errors may include the bot URL. Keep them out of logs.
+    if (data?.ok === false && [400, 401, 403, 404, 429].includes(data.error_code)) return {};
+    console.warn('ground_zero_telegram_unexpected_response', response.status);
+  } catch (error) {
+    // Transport error messages may contain the bot URL. Log only a fixed diagnostic category.
+    console.warn('ground_zero_telegram_transport_failure', controller.signal.aborted ? 'timeout' : error.name);
+  } finally {
+    clearTimeout(timeout);
   }
   return { uncertain: true };
 }
