@@ -162,7 +162,7 @@ async function sendTelegram(row, env) {
   if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) return {};
   const lead = JSON.parse(row.payload);
   const text = [
-    'Ground Zero · Корпоративная заявка', '',
+    'GroundZero · Корпоративная заявка', '',
     'Имя и фамилия: ' + lead.fullName, 'Телефон: ' + lead.phone, 'Компания: ' + lead.company,
     'Желаемая площадь: ' + lead.area + ' м²', 'Согласие на обработку данных: да',
     'Получена: ' + tashkentTime(row.created) + ' (Ташкент)', 'ID: ' + row.id,

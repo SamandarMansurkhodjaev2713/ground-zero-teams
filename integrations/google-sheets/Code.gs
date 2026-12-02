@@ -116,7 +116,7 @@ function notifyManagers() {
     for (const cell of pending.slice(0, budget)) {
       const row = cell.getRow();
       const link = book.getUrl() + '#gid=' + sheet.getSheetId() + '&range=A' + row + ':H' + row;
-      MailApp.sendEmail(config.recipient, 'Ground Zero — новая заявка на аренду',
+      MailApp.sendEmail(config.recipient, 'GroundZero — новая заявка на аренду',
         'Получена корпоративная заявка. Открыть в таблице:\n' + link);
       cell.setValue('Отправлено');
       SpreadsheetApp.flush();

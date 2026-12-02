@@ -1,8 +1,8 @@
-# Ground Zero для команд
+# GroundZero для команд
 
 [Русская версия](https://samandarmansurkhodjaev2713.github.io/ground-zero-teams/) · [Oʻzbekcha](https://samandarmansurkhodjaev2713.github.io/ground-zero-teams/uz/)
 
-Двуязычный лендинг для корпоративной аренды в Kitob Olami, Minor и Sharq. GitHub Pages публикует каталог `docs` из ветки `main`. Фотографии, фирменный знак и информация о филиалах взяты с [официального сайта Ground Zero](https://groundzero.uz/). Шрифт Onest и его лицензия лежат в `docs/assets`.
+Двуязычный лендинг для корпоративной аренды в Kitob Olami, Minor и Sharq. GitHub Pages публикует каталог `docs` из ветки `main`. Фотографии, фирменный знак и информация о филиалах взяты с [официального сайта GroundZero](https://groundzero.uz/). Шрифт Onest и его лицензия лежат в `docs/assets`.
 
 ## Разработка
 
@@ -16,6 +16,6 @@
 
 Клиент отправляет все поля формы методом POST. Meta Pixel регистрирует `PageView` при загрузке страницы. После подтверждения заявки сервером форма отправляет `Contact` из всплывающего окна или `Lead` из блока заявки на странице. При повторной попытке с неизменёнными полями используется прежний идентификатор.
 
-Основной обработчик для отдельного Telegram-бота Ground Zero находится в [integrations/telegram](integrations/telegram/README.md). Cloudflare Worker сохраняет заявку в SQLite и отправляет уведомление менеджерам через Telegram Bot API. Проверки запускаются командой `node --test integrations/telegram/worker.test.mjs` на Node.js 24.
+Основной обработчик для отдельного Telegram-бота GroundZero находится в [integrations/telegram](integrations/telegram/README.md). Cloudflare Worker сохраняет заявку в SQLite и отправляет уведомление менеджерам через Telegram Bot API. Проверки запускаются командой `node --test integrations/telegram/worker.test.mjs` на Node.js 24.
 
 Дополнительный вариант приёма через закрытый лист описан в [инструкции Google Sheets](integrations/google-sheets/README.md).

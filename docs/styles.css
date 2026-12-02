@@ -33,7 +33,11 @@ section[id]{scroll-margin-top:95px}
 .wrap>*{min-width:0}
 .header-inner,.footer-inner{display:flex;align-items:center;justify-content:space-between;gap:24px}
 .header-inner{min-height:82px}
-.logo{display:block;width:clamp(150px,13vw,198px);height:auto}
+/* Compose the original glyphs with the same spacing across the D–Z join. */
+.logo{display:grid;grid-template-columns:276fr 131fr;width:clamp(150px,13vw,198px);aspect-ratio:407 / 55}
+.logo::before,.logo::after{content:"";background-image:url("assets/logo-horizontal.webp");background-repeat:no-repeat}
+.logo::before{background-position:left center;background-size:calc(100% * 415 / 276) 100%}
+.logo::after{background-position:right center;background-size:calc(100% * 415 / 131) 100%}
 .header-inner>a,.header-inner nav a,.footer-inner a{min-height:44px;display:inline-flex;align-items:center}
 .header-inner nav,.footer-links{display:flex;gap:clamp(18px,2.4vw,40px);align-items:center}
 .header-inner nav a,.header-phone,.footer-inner{font-size:.9rem;font-weight:540}
