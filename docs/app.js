@@ -15,6 +15,10 @@ function setupGallery() {
   const gallery = document.querySelector('.gallery');
   const slides = Array.from(gallery.querySelectorAll('.slide'));
   const locations = ['Kitob Olami', 'Minor', 'Sharq'];
+  const caption = gallery.querySelector('.gallery-caption');
+  const shotName = gallery.querySelector('#shot-name');
+  const shotType = gallery.querySelector('#shot-type');
+  const shotIndex = gallery.querySelector('#shot-index');
   let active = 0;
   let wanted = 0;
 
@@ -41,10 +45,13 @@ function setupGallery() {
     slides[target].classList.add('current');
     slides[target].removeAttribute('aria-hidden');
     active = target;
-    document.querySelector('#shot-name').textContent = locations[active];
-    document.querySelector('#shot-type').textContent = strings.city + ' / ' + strings.photoTypes[active];
-    playMotion(gallery.querySelector('.gallery-caption strong'), [{ transform: 'translateY(8px)', opacity: .3 }, { transform: 'translateY(0)', opacity: 1 }], 420);
-    document.querySelector('#shot-index').textContent = String(active + 1).padStart(2, '0');
+    shotName.textContent = locations[active];
+    shotType.textContent = strings.city + ' / ' + strings.photoTypes[active];
+    shotIndex.textContent = String(active + 1).padStart(2, '0');
+    [caption.firstElementChild, shotName, shotIndex].forEach((node, index) => {
+      for (const animation of node.getAnimations?.() ?? []) animation.cancel();
+      playMotion(node, [{ opacity: .35, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 365, index * 45);
+    });
   }
 
   gallery.querySelector('.gallery-controls').hidden = false;
@@ -117,7 +124,9 @@ function setupIntake() {
       form.reset();
       fields.hidden = true;
       button.hidden = true;
+      form.dataset.state = 'success';
       status.textContent = strings.success;
+      playMotion(status, [{ opacity: .55, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 360);
       status.focus({ preventScroll: true });
       if (typeof window.fbq === 'function') window.fbq('track', 'Lead');
     } catch {
@@ -174,7 +183,16 @@ function setupNavigation() {
   document.addEventListener('click', event => {
     if (!header.contains(event.target)) close();
   });
-  nav.addEventListener('click', close);
+  nav.addEventListener('click', event => {
+    const link = event.target.closest('a');
+    if (!link || !mobile.matches || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    close();
+    const heading = document.getElementById(link.hash.slice(1))?.querySelector('h2');
+    if (heading) {
+      heading.tabIndex = -1;
+      window.requestAnimationFrame(() => heading.focus({ preventScroll: true }));
+    }
+  });
   mobile.addEventListener('change', syncMenu);
   syncMenu();
 
@@ -184,7 +202,10 @@ function setupNavigation() {
     const extent = document.documentElement.scrollHeight - window.innerHeight;
     const ratio = extent > 0 ? Math.min(1, Math.max(0, window.scrollY / extent)) : 0;
     progress.style.transform = 'scaleX(' + ratio + ')';
-    const active = sections.filter(section => section.getBoundingClientRect().top <= Math.max(header.offsetHeight + 6, window.innerHeight * .38)).pop();
+    const marker = Math.max(header.offsetHeight + 6, window.innerHeight * .38);
+    const active = ratio >= .995
+      ? sections[sections.length - 1]
+      : sections.filter(section => section.getBoundingClientRect().top <= marker).pop();
     languageUrl.hash = active ? active.id : '';
     otherLanguage.href = languageUrl.href;
     links.forEach(link => {
@@ -204,16 +225,19 @@ function setupNavigation() {
 
 function setupReveals() {
   if (!('IntersectionObserver' in window)) return;
-  const nodes = document.querySelectorAll('.section-heading,.amenities li,.location-grid article,.request-copy,#lead-form');
+  const nodes = document.querySelectorAll('.benefits > .eyebrow,.locations .eyebrow,.section-heading,.amenities li,.location-grid article,.request-copy,#lead-form');
   const observer = new IntersectionObserver(entries => {
     for (const { target, isIntersecting } of entries) {
       if (!isIntersecting) continue;
       const siblings = Array.from(target.parentElement.children);
       const inRow = window.innerWidth > 650 && target.matches('.amenities li,.location-grid article');
       const delay = inRow ? siblings.indexOf(target) * 58 : 0;
-      playMotion(target, [{ opacity: .2, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], 580, delay);
+      playMotion(target, [{ opacity: .55, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], 540, delay);
       const photo = target.querySelector('.location-photo img');
-      if (photo) playMotion(photo, [{ transform: 'scale(1.065)' }, { transform: 'scale(1)' }], 850, delay);
+      if (photo) {
+        playMotion(photo.parentElement, [{ clipPath: 'inset(7% 0 0)' }, { clipPath: 'inset(0)' }], 650, delay);
+        playMotion(photo, [{ transform: 'scale(1.045)' }, { transform: 'none' }], 820, delay);
+      }
       observer.unobserve(target);
     }
   }, { threshold: .09 });
