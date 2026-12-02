@@ -112,7 +112,7 @@ function setupIntake() {
       });
       if (!response.ok) throw new Error('HTTP');
       const result = await response.json();
-      if (!result.ok || result.requestId !== requestId) throw new Error('Unconfirmed');
+      if (result.ok !== true || result.requestId !== requestId) throw new Error('Unconfirmed');
       finished = true;
       form.reset();
       fields.hidden = true;
@@ -148,6 +148,8 @@ function setupNavigation() {
   const links = Array.from(nav.querySelectorAll('a'));
   const sections = links.map(link => document.querySelector(link.hash));
   const progress = header.querySelector('.reading-progress');
+  const otherLanguage = header.querySelector('.languages a:not([aria-current])');
+  const languageUrl = new URL(otherLanguage.href);
   const mobile = window.matchMedia('(max-width: 760px)');
   function close() {
     header.classList.remove('menu-open');
@@ -183,6 +185,8 @@ function setupNavigation() {
     const ratio = extent > 0 ? Math.min(1, Math.max(0, window.scrollY / extent)) : 0;
     progress.style.transform = 'scaleX(' + ratio + ')';
     const active = sections.filter(section => section.getBoundingClientRect().top <= Math.max(header.offsetHeight + 6, window.innerHeight * .38)).pop();
+    languageUrl.hash = active ? active.id : '';
+    otherLanguage.href = languageUrl.href;
     links.forEach(link => {
       if (active && link.hash === '#' + active.id) link.setAttribute('aria-current', 'location');
       else link.removeAttribute('aria-current');
