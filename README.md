@@ -16,4 +16,6 @@
 
 Клиент отправляет все поля формы методом POST. Событие Meta Pixel `PageView` регистрируется при загрузке, `Lead` — после подтверждения идентификатора заявки сервером. При повторной попытке с неизменёнными полями используется прежний идентификатор.
 
+Основной обработчик для отдельного Telegram-бота Ground Zero находится в [integrations/telegram](integrations/telegram/README.md). Cloudflare Worker сохраняет заявку в SQLite и отправляет уведомление менеджерам через Telegram Bot API. Проверки запускаются командой `node --test integrations/telegram/worker.test.mjs` на Node.js 24.
+
 Дополнительный вариант приёма через закрытый лист описан в [инструкции Google Sheets](integrations/google-sheets/README.md).

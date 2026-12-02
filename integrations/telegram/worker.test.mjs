@@ -1,0 +1,121 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import worker, { LeadInbox } from './worker.mjs';
+
+const origin = 'https://samandarmansurkhodjaev2713.github.io';
+function harness() {
+  const db = new DatabaseSync(':memory:');
+  let alarm = null;
+  const storage = {
+    sql: { exec(sql, ...bindings) {
+      const rows = db.prepare(sql).all(...bindings);
+      return { toArray: () => rows, one: () => { assert.equal(rows.length, 1); return rows[0]; } };
+    } },
+    getAlarm: async () => alarm, setAlarm: async ms => { alarm = ms; }, deleteAlarm: async () => { alarm = null; },
+  };
+  const env = { ALLOWED_ORIGIN: origin, TELEGRAM_BOT_TOKEN: 'dummy', TELEGRAM_CHAT_ID: 'dummy-chat' };
+  const inbox = new LeadInbox({ storage }, env);
+  env.INBOX = { idFromName: key => key, get: () => ({
+    fetch: (url, init) => inbox.fetch(new Request(url, init)),
+  }) };
+  const form = { requestId: crypto.randomUUID(), fullName: 'Test Contact', phone: '+998 (00) 000-00-00',
+    company: 'Test Team', area: '35.25', consent: 'yes', website: '' };
+  const post = (overrides = {}, headers = {}) => worker.fetch(new Request('https://unit.invalid/leads', {
+    method: 'POST', headers: { Origin: origin, 'CF-Connecting-IP': '192.0.2.1', ...headers },
+    body: new URLSearchParams({ ...form, ...overrides }),
+  }), env);
+  return { db, storage, env, inbox, post, form };
+}
+
+test('health, unset secrets, origin, CORS and request format', async () => {
+  const { env, post, db } = harness();
+  const options = await worker.fetch(new Request('https://unit.invalid/leads', { method: 'OPTIONS', headers: { Origin: origin } }), env);
+  assert.equal(options.status, 204);
+  assert.equal(options.headers.get('Access-Control-Allow-Origin'), origin);
+  assert.equal((await post({}, { Origin: 'https://other.invalid' })).status, 403);
+  assert.equal((await post({}, { 'Content-Type': 'application/json' })).status, 415);
+  assert.equal((await post({ company: 'x'.repeat(8193) })).status, 413);
+  delete env.TELEGRAM_CHAT_ID;
+  const health = await worker.fetch(new Request('https://unit.invalid/health'), env);
+  assert.deepEqual(await health.json(), { ready: false });
+  assert.equal((await post()).status, 503);
+  assert.equal(db.prepare('select count(*) as n from leads').get().n, 0);
+});
+
+test('validation, honeypot and consent', async () => {
+  const { post, db } = harness();
+  for (const change of [
+    { requestId: 'abc' }, { consent: '' }, { website: 'bot' }, { phone: '+99text' },
+    { area: '0' }, { area: '12.456' }, { area: '1000001' }, { company: ' ' }, { fullName: 'a\nb' },
+  ]) assert.equal((await post(change)).status, 400);
+  assert.equal(db.prepare('select count(*) as n from leads').get().n, 0);
+});
+
+test('concurrent replay, conflict, rate limiting, durable acceptance', async () => {
+  const { post, db, form, storage } = harness();
+  const responses = await Promise.all([post(), post(), post()]);
+  assert.deepEqual(responses.map(r => r.status).sort(), [200,200,201]);
+  for (const r of responses) assert.deepEqual(await r.json(), { ok: true, requestId: form.requestId });
+  assert.equal((await post({ company: 'Other' })).status, 409);
+  assert.ok(await storage.getAlarm());
+  for (let i = 0; i < 4; i++) assert.equal((await post({ requestId: crypto.randomUUID() })).status, 201);
+  assert.equal((await post({ requestId: crypto.randomUUID() })).status, 429);
+  assert.equal((await post()).status, 200);
+  const rows = db.prepare('SELECT * FROM leads').all();
+  assert.equal(rows.length, 5);
+  assert.equal(rows[0].ip_key.length, 64);
+  assert.equal(JSON.parse(rows[0].payload).consent, 'yes');
+});
+
+test('retry after explicit rejection, reconcile uncertain delivery, clean retained record', async t => {
+  const { post, db, inbox, storage, form } = harness();
+  await post();
+  const tg = t.mock.method(globalThis, 'fetch', async () => Response.json({
+    ok: false, error_code: 429, parameters: { retry_after: 200 },
+  }, { status: 429 }));
+  await inbox.alarm();
+  const getRow = () => db.prepare('select * from leads').get();
+  assert.ok(getRow().due > Date.now() + 190000);
+  db.exec('UPDATE leads SET due = 0');
+  tg.mock.mockImplementation(async () => { throw new Error('network'); });
+  await inbox.alarm();
+  assert.equal(getRow().attempts, 2);
+  assert.equal(getRow().due, null);
+  assert.equal(getRow().message_id, null);
+  await inbox.alarm();
+  assert.equal(tg.mock.callCount(), 2);
+  // The manager checked the chat, found no matching ID and deliberately requeued the lead.
+  db.exec('UPDATE leads SET due = 0');
+  tg.mock.mockImplementation(async (_url, options) => {
+    const data = JSON.parse(options.body);
+    assert.equal(data.chat_id, 'dummy-chat');
+    for (const value of [form.requestId, form.company, form.fullName, form.phone, form.area, 'Согласие на обработку данных: да']) {
+      assert.ok(data.text.includes(value));
+    }
+    assert.equal(data.parse_mode, undefined);
+    assert.match(data.text, /\(Ташкент\)/);
+    return Response.json({ ok: true, result: { message_id: 42 } });
+  });
+  await inbox.alarm();
+  assert.equal(getRow().message_id, 42);
+  assert.equal(getRow().due, null);
+  await inbox.alarm();
+  assert.equal(tg.mock.callCount(), 3);
+  db.exec('UPDATE leads SET created = 0');
+  await inbox.alarm();
+  assert.equal(getRow(), undefined);
+  assert.equal(await storage.getAlarm(), null);
+});
+
+test('expired undelivered leads are removed before any delivery attempt', async t => {
+  const { post, db, inbox } = harness();
+  await post();
+  await post({ requestId: crypto.randomUUID() });
+  db.exec('UPDATE leads SET created = 0');
+  db.exec('UPDATE leads SET due = NULL WHERE rowid = 1');
+  const tg = t.mock.method(globalThis, 'fetch', async () => { throw new Error('unexpected call'); });
+  await inbox.alarm();
+  assert.equal(tg.mock.callCount(), 0);
+  assert.equal(db.prepare('select count(*) as n from leads').get().n, 0);
+});
