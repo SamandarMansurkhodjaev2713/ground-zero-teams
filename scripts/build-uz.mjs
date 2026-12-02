@@ -56,6 +56,7 @@ const translations = new Map([
   ['Отдельные офисы для команд, три переговорные и кухня с кофе-баром.', 'Jamoalar uchun alohida ofislar, uchta uchrashuv xonasi va qahva bari bor oshxona.'],
   ['2-й проезд Тараккиёт, 33', 'Taraqqiyot 2-tor koʻchasi, 33'],
   ['Заявка на аренду', 'Ijara uchun ariza'],
+  ['Закрыть форму заявки', 'Ariza oynasini yopish'],
   ['Подберём пространство для вашей команды', 'Jamoangizga mos joy topamiz'],
   ['Оставьте заявку, и наша команда свяжется с вами, чтобы подобрать подходящее пространство.', 'Ariza qoldiring. Jamoamiz siz bilan bogʻlanib, mos ish joyini tanlashga yordam beradi.'],
   ['Данные для подбора пространства', 'Ish joyini tanlash uchun maʼlumotlar'],

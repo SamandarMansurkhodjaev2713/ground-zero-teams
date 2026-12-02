@@ -60,7 +60,7 @@
       <div class="eyebrow"><i class="tile"></i> Biznes uchun Ground Zero</div>
       <div class="hero-intro">
         <h1 id="hero-title"><span class="headline-line">Jamoangiz uchun</span> <span class="headline-line"><em>ish joyi</em><span class="period">.</span></span></h1>
-        <div class="hero-aside"><p>Toshkentda biznes uchun jihozlangan ofislar va kovorkinglar. Ijara shartlarini jamoangiz ehtiyojiga qarab tanlang.</p><a class="button primary" href="#request">Ish joyini tanlash</a></div>
+        <div class="hero-aside"><p>Toshkentda biznes uchun jihozlangan ofislar va kovorkinglar. Ijara shartlarini jamoangiz ehtiyojiga qarab tanlang.</p><a class="button primary hero-cta" href="#request" data-open-lead>Ish joyini tanlash<svg class="icon" aria-hidden="true"><use href="#chev"/></svg></a></div>
       </div>
       <div class="gallery" role="region" aria-label="Ground Zero filiallarining suratlari">
         <div class="gallery-photos">
@@ -100,6 +100,7 @@
       <div class="request-copy"><div class="eyebrow"><i class="tile"></i> Ijara uchun ariza</div><h2 id="request-title">Jamoangizga mos joy topamiz<span class="period">.</span></h2><p id="request-description" hidden>Ariza qoldiring. Jamoamiz siz bilan bogʻlanib, mos ish joyini tanlashga yordam beradi.</p>
       <div id="intake-notice" class="intake-note"><p>Tez orada sayt orqali ariza berish mumkin boʻladi. Hozircha mos joy tanlash uchun menejerimizga qoʻngʻiroq qiling.</p><a class="contact-number" href="tel:+998909559969"><svg class="icon"><use href="#phone"/></svg>+998 90 955 99 69</a></div>
 </div>
+      <div id="inline-lead">
       <form id="lead-form" action="#request" method="post">
         <fieldset id="lead-fields" disabled><legend class="sr">Ish joyini tanlash uchun maʼlumotlar</legend><div class="fields">
           <label>Ism va familiya<input name="fullName" required maxlength="150" autocomplete="name" placeholder="Ismingiz va familiyangiz"></label>
@@ -111,8 +112,19 @@
         <button class="button primary submit" type="submit" disabled>Ariza qoldirish</button>
         <p id="form-status" role="status" aria-live="polite" tabindex="-1"></p>
       </form>
+      </div>
     </div></section>
   </main>
+  <dialog id="lead-dialog" class="lead-dialog" aria-labelledby="lead-dialog-title">
+    <div class="dialog-sheet">
+      <div class="eyebrow"><i class="tile"></i> Ijara uchun ariza</div>
+      <button type="button" class="dialog-close" aria-label="Ariza oynasini yopish">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+      <h2 id="lead-dialog-title" tabindex="-1">Jamoangizga mos joy topamiz<span class="period">.</span></h2>
+      <div id="dialog-lead"></div>
+    </div>
+  </dialog>
   <footer><div class="wrap footer-inner"><a href="#top" aria-label="Ground Zero, sahifa boshiga qaytish"><img class="logo" width="415" height="55" src="../assets/logo-horizontal.webp" alt="Ground Zero"></a><div class="footer-links"><a href="https://groundzero.uz/">Asosiy sayt</a><a href="https://www.instagram.com/groundzerouz/">Instagram</a><a href="https://t.me/GroundZero_uz">Telegram</a></div><span>Toshkent, Oʻzbekiston</span></div></footer>
 </body>
 </html>

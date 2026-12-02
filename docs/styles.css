@@ -60,6 +60,9 @@ h1{font-size:clamp(3.2rem,5.35vw,6.85rem);line-height:.99;letter-spacing:-.052em
 .button{display:inline-flex;align-items:center;justify-content:center;min-height:50px;border-radius:5px;padding:14px 25px;border:0;cursor:pointer;font-weight:650;font-size:.97rem;line-height:1.25;letter-spacing:-.024em;transition:background .2s ease,box-shadow .24s var(--ease-out),transform .24s var(--ease-out)}
 .primary{background:var(--yellow);color:#191b39}
 .hero-aside .button{margin-top:18px}
+.hero-cta,.submit{min-height:56px;font-size:1.02rem;font-weight:740}
+.hero-cta{max-inline-size:100%;justify-content:space-between;gap:16px;padding-inline:22px;border-radius:6px 18px 6px 6px;box-shadow:0 3px 0 #241d1c,0 6px 14px #191b3922;text-align:left}
+.hero-cta .icon{width:16px;height:16px;transition:transform .24s var(--ease-out)}
 .button:active:not(:disabled){transform:translateY(1px)}
 .gallery{height:clamp(360px,31vw,555px);border-radius:12px;overflow:hidden;position:relative;background:#262742;color:white;isolation:isolate}
 .gallery-photos,.slide,.slide img{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -112,7 +115,8 @@ h2{font-size:clamp(2.65rem,4.1vw,5rem);line-height:1.03;letter-spacing:-.047em}
 .request-copy>p{color:#d8d9e7;max-width:28rem;margin-top:20px}
 .request .period{color:var(--yellow)}
 
-#lead-form{position:relative;align-self:center;border:1px solid #cfd0ff38;border-radius:10px 38px 10px 10px;padding:clamp(16px,2.35vw,36px);background:#26275c}
+#inline-lead{align-self:center;min-width:0}
+#lead-form{position:relative;border:1px solid #cfd0ff38;border-radius:10px 38px 10px 10px;padding:clamp(16px,2.35vw,36px);background:#26275c}
 #lead-form:focus-within{border-color:#cfd0ff70}
 #lead-form[data-state="success"]{border-color:#f5c51880}
 fieldset{border:0;margin:0;padding:0;min-width:0}
@@ -123,7 +127,28 @@ fieldset{border:0;margin:0;padding:0;min-width:0}
 .fields input:focus{border-color:var(--yellow);outline:2px solid var(--yellow);outline-offset:1px}
 .consent{margin:22px 0;display:flex;align-items:flex-start;gap:11px;color:#e0e0ec;font-size:.88rem;line-height:1.48;cursor:pointer}
 .consent input{margin:2px 0 0;width:18px;height:18px;accent-color:var(--yellow);flex-shrink:0}
-.submit{min-width:180px}
+.submit{min-width:min(210px,100%);max-width:100%;box-shadow:0 2px 0 #121332}
+.lead-dialog{
+  width:min(600px,calc(100% - 28px));max-width:none;max-height:calc(100dvh - 28px);
+  margin:auto;padding:0;border:1px solid #7679ae;border-radius:12px 40px 12px 12px;
+  color:white;background:#232456;box-shadow:0 22px 80px #0e102e66;
+  overscroll-behavior:contain;overflow:auto
+}
+.lead-dialog::backdrop{background:#111227b8}
+:root:has(.lead-dialog[open]){overflow:hidden}
+.dialog-sheet{position:relative;overflow-wrap:anywhere;padding:clamp(20px,4vw,42px)}
+.dialog-sheet .eyebrow{min-height:25px;padding-inline-end:49px;color:#f4e7aa}
+.dialog-sheet h2{max-width:16ch;margin:14px 0 24px;font-size:clamp(1.85rem,5.2vw,3.25rem)}
+.dialog-sheet h2:focus{outline:none}
+.dialog-sheet .period{color:var(--yellow)}
+.dialog-close{
+  position:absolute;right:17px;top:15px;display:grid;place-items:center;
+  width:44px;height:44px;border:1px solid #a3a5c6;border-radius:50%;
+  color:white;background:transparent;cursor:pointer;transition:background .2s
+}
+.dialog-close:focus-visible{outline-color:var(--yellow)}
+#dialog-lead #lead-form{border:0;border-radius:0;padding:0;background:transparent}
+#dialog-lead .submit{width:100%}
 .submit:disabled{cursor:default;background:#ded3a2;color:#373744}
 .intake-note{margin-top:22px;max-width:28rem;color:#d8d9e7;font-size:clamp(1rem,1.15vw,1.23rem);line-height:1.5}
 .contact-number{display:inline-flex;align-items:center;gap:11px;color:white;padding:13px 0 5px;border-bottom:1px solid #aaaaCA;margin-top:9px;font-weight:550}
@@ -137,12 +162,19 @@ fieldset{border:0;margin:0;padding:0;min-width:0}
   .header-inner nav a:hover:after,.footer-links a:hover:after{transform:scaleX(1)}
   .button:hover:not(:disabled){background:#ffda49;box-shadow:0 5px 13px #16162c26}
   .button:hover:not(:active,:disabled){transform:translateY(-2px)}
+  .hero-cta:hover:not(:disabled){box-shadow:0 4px 0 #241d1c,0 9px 18px #191b392b}
+  .hero-cta:hover .icon{transform:translateX(3px)}
+  .dialog-close:hover{background:#ffffff1a}
   .location-grid article:hover img{scale:1.055}
   .header-phone:hover,.address a:hover{color:var(--navy)}
   .gallery-controls button:hover{background:var(--yellow);border-color:var(--yellow);color:var(--ink)}
   .gallery-controls button:active{transform:scale(.94)}
 }
 @media(prefers-reduced-motion:no-preference){
+  .lead-dialog[open]{animation:dialog-in .26s var(--ease-out) both}
+  .lead-dialog[open]::backdrop{animation:backdrop-in .22s ease both}
+  @keyframes dialog-in{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
+  @keyframes backdrop-in{from{opacity:0}to{opacity:1}}
   .hero .eyebrow,.headline-line,.hero-aside{animation:intro .65s cubic-bezier(.16,1,.3,1) both}
   .headline-line{animation-delay:.05s}
   .headline-line:nth-child(2){animation-delay:.13s}
@@ -172,7 +204,7 @@ fieldset{border:0;margin:0;padding:0;min-width:0}
   h1{font-size:clamp(3.45rem,7.5vw,4.6rem)}
   .hero-aside{margin-top:22px;display:flex;align-items:center;justify-content:space-between;gap:26px;max-width:none}
   .hero-aside p{max-width:28rem}
-  .hero-aside .button{margin:0;flex-shrink:0}
+  .hero-aside .button{margin:0;flex:0 1 auto}
   .gallery{height:clamp(330px,49vw,410px)}
   .section-heading{grid-template-columns:1.35fr 1fr}
   .location-grid{gap:18px}
@@ -224,7 +256,14 @@ fieldset{border:0;margin:0;padding:0;min-width:0}
   .header-inner{gap:16px}
   .fields{grid-template-columns:1fr;gap:16px}
   #lead-form{padding:16px}
-  .submit{width:100%}
+  .submit,.hero-cta{width:100%}
+  .lead-dialog{border-top-right-radius:30px}
+  .dialog-close{right:12px;top:12px}
+  .dialog-sheet h2{max-width:none;margin:12px 0 17px;font-size:clamp(1.55rem,6.5vw,2rem)}
+  #dialog-lead .fields{gap:12px}
+  #dialog-lead .fields label{gap:6px}
+  #dialog-lead .fields input{min-height:46px;padding-block:10px}
+  #dialog-lead .consent{margin:15px 0}
   .gallery-caption{min-width:0;max-width:calc(100% - 106px);padding:13px 24px 14px 15px;border-top-right-radius:35px}
   .gallery-caption>span{font-size:.67rem;letter-spacing:.04em}
   .gallery-caption strong{font-size:1.65rem}

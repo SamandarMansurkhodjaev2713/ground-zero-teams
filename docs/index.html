@@ -58,7 +58,7 @@
       <div class="eyebrow"><i class="tile"></i> Ground Zero для бизнеса</div>
       <div class="hero-intro">
         <h1 id="hero-title"><span class="headline-line">Рабочее пространство</span> <span class="headline-line">для вашей <em>команды</em><span class="period">.</span></span></h1>
-        <div class="hero-aside"><p>Готовые офисы и коворкинги в Ташкенте с инфраструктурой для бизнеса и гибкими условиями аренды.</p><a class="button primary" href="#request">Подобрать пространство</a></div>
+        <div class="hero-aside"><p>Готовые офисы и коворкинги в Ташкенте с инфраструктурой для бизнеса и гибкими условиями аренды.</p><a class="button primary hero-cta" href="#request" data-open-lead>Подобрать пространство<svg class="icon" aria-hidden="true"><use href="#chev"/></svg></a></div>
       </div>
       <div class="gallery" role="region" aria-label="Фотографии пространств Ground Zero">
         <div class="gallery-photos">
@@ -98,6 +98,7 @@
       <div class="request-copy"><div class="eyebrow"><i class="tile"></i> Заявка на аренду</div><h2 id="request-title">Подберём пространство для вашей команды<span class="period">.</span></h2><p id="request-description" hidden>Оставьте заявку, и наша команда свяжется с вами, чтобы подобрать подходящее пространство.</p>
       <div id="intake-notice" class="intake-note"><p>Онлайн-приём заявок скоро откроется. Пока подбор пространства можно обсудить с менеджером по телефону.</p><a class="contact-number" href="tel:+998909559969"><svg class="icon"><use href="#phone"/></svg>+998 90 955 99 69</a></div>
 </div>
+      <div id="inline-lead">
       <form id="lead-form" action="#request" method="post">
         <fieldset id="lead-fields" disabled><legend class="sr">Данные для подбора пространства</legend><div class="fields">
           <label>Имя и фамилия<input name="fullName" required maxlength="150" autocomplete="name" placeholder="Как к вам обращаться"></label>
@@ -109,8 +110,19 @@
         <button class="button primary submit" type="submit" disabled>Оставить заявку</button>
         <p id="form-status" role="status" aria-live="polite" tabindex="-1"></p>
       </form>
+      </div>
     </div></section>
   </main>
+  <dialog id="lead-dialog" class="lead-dialog" aria-labelledby="lead-dialog-title">
+    <div class="dialog-sheet">
+      <div class="eyebrow"><i class="tile"></i> Заявка на аренду</div>
+      <button type="button" class="dialog-close" aria-label="Закрыть форму заявки">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+      <h2 id="lead-dialog-title" tabindex="-1">Подберём пространство для вашей команды<span class="period">.</span></h2>
+      <div id="dialog-lead"></div>
+    </div>
+  </dialog>
   <footer><div class="wrap footer-inner"><a href="#top" aria-label="Ground Zero, в начало страницы"><img class="logo" width="415" height="55" src="assets/logo-horizontal.webp" alt="Ground Zero"></a><div class="footer-links"><a href="https://groundzero.uz/">Основной сайт</a><a href="https://www.instagram.com/groundzerouz/">Instagram</a><a href="https://t.me/GroundZero_uz">Telegram</a></div><span>Ташкент, Узбекистан</span></div></footer>
 </body>
 </html>

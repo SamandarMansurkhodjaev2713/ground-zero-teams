@@ -106,6 +106,7 @@ function setupIntake() {
       previousBody = body;
     }
     values.set('requestId', requestId);
+    const submissionDialog = form.closest('dialog');
     sending = true;
     fields.disabled = true;
     button.disabled = true;
@@ -127,7 +128,7 @@ function setupIntake() {
       form.dataset.state = 'success';
       status.textContent = strings.success;
       playMotion(status, [{ opacity: .55, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 360);
-      status.focus({ preventScroll: true });
+      if (!submissionDialog || submissionDialog.open) status.focus({ preventScroll: true });
       if (typeof window.fbq === 'function') window.fbq('track', 'Lead');
     } catch {
       if (!finished) status.textContent = strings.failure;
@@ -140,6 +141,52 @@ function setupIntake() {
         button.textContent = strings.submit;
       }
     }
+  });
+}
+
+function setupLeadDialog() {
+  const trigger = document.querySelector('[data-open-lead]');
+  const dialog = document.querySelector('#lead-dialog');
+  const form = document.querySelector('#lead-form');
+  const inlineSlot = document.querySelector('#inline-lead');
+  const dialogSlot = document.querySelector('#dialog-lead');
+  const title = document.querySelector('#lead-dialog-title');
+  if (typeof dialog.showModal !== 'function' || form.querySelector('fieldset').disabled) return;
+
+  trigger.setAttribute('role', 'button');
+  trigger.setAttribute('aria-haspopup', 'dialog');
+  trigger.setAttribute('aria-controls', dialog.id);
+  trigger.setAttribute('aria-expanded', 'false');
+  trigger.addEventListener('click', (event) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (dialog.open || !inlineSlot.contains(form)) return;
+    inlineSlot.style.minHeight = form.offsetHeight + 'px';
+    dialogSlot.append(form);
+    dialog.showModal();
+    trigger.setAttribute('aria-expanded', 'true');
+    title.focus({ preventScroll: true });
+  });
+  trigger.addEventListener('keydown', (event) => {
+    if (event.key !== ' ') return;
+    event.preventDefault();
+    if (!event.repeat) trigger.click();
+  });
+
+  dialog.querySelector('.dialog-close').addEventListener('click', () => dialog.close());
+  let pressedBackdrop = false;
+  dialog.addEventListener('pointerdown', (event) => {
+    pressedBackdrop = event.target === dialog;
+  });
+  dialog.addEventListener('click', (event) => {
+    if (pressedBackdrop && event.target === dialog) dialog.close();
+    pressedBackdrop = false;
+  });
+  dialog.addEventListener('close', () => {
+    inlineSlot.append(form);
+    inlineSlot.style.minHeight = '';
+    trigger.setAttribute('aria-expanded', 'false');
+    trigger.focus({ preventScroll: true });
   });
 }
 
@@ -225,7 +272,7 @@ function setupNavigation() {
 
 function setupReveals() {
   if (!('IntersectionObserver' in window)) return;
-  const nodes = document.querySelectorAll('.benefits > .eyebrow,.locations .eyebrow,.section-heading,.amenities li,.location-grid article,.request-copy,#lead-form');
+  const nodes = document.querySelectorAll('.benefits > .eyebrow,.locations .eyebrow,.section-heading,.amenities li,.location-grid article,.request-copy,#inline-lead');
   const observer = new IntersectionObserver(entries => {
     for (const { target, isIntersecting } of entries) {
       if (!isIntersecting) continue;
@@ -246,5 +293,6 @@ function setupReveals() {
 
 setupGallery();
 setupIntake();
+setupLeadDialog();
 setupNavigation();
 setupReveals();
