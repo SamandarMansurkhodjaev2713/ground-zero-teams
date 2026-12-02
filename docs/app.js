@@ -129,7 +129,9 @@ function setupIntake() {
       status.textContent = strings.success;
       playMotion(status, [{ opacity: .55, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 360);
       if (!submissionDialog || submissionDialog.open) status.focus({ preventScroll: true });
-      if (typeof window.fbq === 'function') window.fbq('track', 'Lead');
+      if (typeof window.fbq === 'function') {
+        window.fbq('track', submissionDialog ? 'Contact' : 'Lead');
+      }
     } catch {
       if (!finished) status.textContent = strings.failure;
     } finally {
