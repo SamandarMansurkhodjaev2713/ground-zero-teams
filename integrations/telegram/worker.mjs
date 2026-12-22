@@ -1,4 +1,5 @@
 const MAX_BYTES = 12288;
+const LANDING = 'https://samandarmansurkhodjaev2713.github.io/ground-zero-teams/';
 const TAGS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
 const MINUTE = 60000;
 const RETENTION = 30 * 24 * 60 * MINUTE;
@@ -42,6 +43,7 @@ function validate(params) {
       !/^\+?[\d ().-]{7,32}$/.test(phone) || !/^\d{7,15}$/.test(phone.replace(/\D/g, '')) ||
       !/^\d+(\.\d{1,2})?$/.test(areaText) || area <= 0 || area > 1000000) return null;
   const lead = { fullName, phone, company, area, consent };
+  if (field('language') === 'uz') lead.language = 'uz';
   for (const tag of TAGS) {
     const value = field(tag).replace(/[\u0000-\u001f\u007f-\u009f\u2028-\u202e\u2066-\u2069]/g, ' ').trim();
     if (value) lead[tag] = Array.from(value).slice(0, 100).join('');
@@ -127,7 +129,7 @@ export class LeadInbox {
     // No await between duplicate/rate checks and insertion; SQLite calls on this object are synchronous.
     this.storage.transactionSync(() => {
       this.sql.exec('INSERT INTO leads(id,payload,ip_key,created,due) VALUES(?,?,?,?,?)', requestId, payload, key, now, now);
-      if (this.env.CRM_ENABLED === 'true') {
+      if (this.env.CRM_ENABLED === 'true' || requestId === this.env.CRM_TEST_ID) {
         this.sql.exec("INSERT INTO crm_queue(id,due,state) VALUES(?,?,'pending')", requestId, now);
       }
     });
@@ -136,14 +138,16 @@ export class LeadInbox {
 
   async deliverCrm(now) {
     const rows = this.sql.exec(`SELECT q.id, q.attempts, l.payload FROM crm_queue q
-      JOIN leads l ON l.id=q.id WHERE q.due <= ? ORDER BY q.due LIMIT 5`, now).toArray();
+      JOIN leads l ON l.id=q.id WHERE q.due <= ? AND (? = 1 OR q.id = ?)
+      ORDER BY q.due LIMIT 5`, now, Number(this.env.CRM_ENABLED === 'true'), this.env.CRM_TEST_ID || '').toArray();
     for (const row of rows) {
       // A crash after dispatch must not create a second deal.
       this.sql.exec("UPDATE crm_queue SET due=NULL, state='uncertain', attempts=attempts+1 WHERE id=?", row.id);
-      const { state, status, delay } = await sendCrm(row, this.env);
+      const { state, status, delay } = await sendCrm(row);
       this.sql.exec('UPDATE crm_queue SET state=?, http_status=?, due=? WHERE id=?',
         state, status, delay ? Date.now() + delay : null, row.id);
-      if (state !== 'delivered') console.warn('ground_zero_crm', row.id, state, status);
+      if (state === 'delivered') console.info('ground_zero_crm_delivered', row.id, status);
+      else console.warn('ground_zero_crm', row.id, state, status);
     }
   }
 
@@ -152,16 +156,16 @@ export class LeadInbox {
     // Preserve a wakeup even if this execution stops while contacting Telegram.
     await this.storage.setAlarm(now + 2 * MINUTE);
     this.sql.exec('DELETE FROM leads WHERE created <= ?', now - RETENTION);
-    const enabled = this.env.CRM_ENABLED === 'true';
+    const enabled = this.env.CRM_ENABLED === 'true' || Boolean(this.env.CRM_TEST_ID);
     await Promise.all([this.deliverTelegram(now), enabled && this.deliverCrm(now)]);
     const next = this.sql.exec(
       `SELECT MIN(t) AS t FROM (
         SELECT MIN(due) AS t FROM leads
-        UNION ALL SELECT MIN(due) FROM crm_queue WHERE ? = 1
+        UNION ALL SELECT MIN(due) FROM crm_queue WHERE ? = 1 OR id = ?
         UNION ALL SELECT MIN(created) + ? FROM leads
         UNION ALL SELECT ? WHERE EXISTS (SELECT 1 FROM leads WHERE due IS NULL AND message_id IS NULL)
       )`,
-      Number(enabled), RETENTION, Date.now() + 15 * MINUTE
+      Number(this.env.CRM_ENABLED === 'true'), this.env.CRM_TEST_ID || '', RETENTION, Date.now() + 15 * MINUTE
     ).one().t;
     if (next === null) await this.storage.deleteAlarm();
     else await this.storage.setAlarm(Math.max(Date.now() + 1000, next));
@@ -246,23 +250,22 @@ async function sendTelegram(row, env, chat) {
   return { uncertain: true };
 }
 
-async function sendCrm(row, env) {
+async function sendCrm(row) {
   const lead = JSON.parse(row.payload);
+  const details = ['Компания: ' + lead.company, 'Площадь: ' + lead.area + ' м²', 'Согласие: да'];
+  if (lead.utm_source && lead.utm_source !== 'metaads') details.push('Источник: metaads');
   const body = {
+    type: 'Лендинг GroundZero Teams',
     name: lead.fullName,
     phone: lead.phone.replace(/[ ().-]/g, ''),
-    message: [
-      'GroundZero · Корпоративная заявка',
-      'Компания: ' + lead.company, 'Желаемая площадь: ' + lead.area + ' м²',
-      'Согласие на обработку данных: да', 'ID: ' + row.id,
-      ...['utm_medium', 'utm_content', 'utm_term'].filter(k => lead[k]).map(k => k + ': ' + lead[k]),
-    ].join('\n'),
-    utm_source: lead.utm_source, utm_campaign: lead.utm_campaign,
+    message: details.join('; '),
+    page_url: LANDING + (lead.language === 'uz' ? 'uz/' : ''),
+    utm_source: lead.utm_source || 'metaads',
   };
+  for (const tag of TAGS) if (lead[tag]) body[tag] = lead[tag];
   const headers = { 'Content-Type': 'application/json' };
-  if (env.CRM_BEARER_TOKEN) headers.Authorization = 'Bearer ' + env.CRM_BEARER_TOKEN;
   try {
-    const response = await fetch('https://crm.groundzero.uz/api/v1/leads', {
+    const response = await fetch('https://g0.uic-erp.uz/api/v1/leads', {
       method: 'POST', headers, body: JSON.stringify(body), redirect: 'manual', signal: AbortSignal.timeout(8000),
     });
     const status = response.status;

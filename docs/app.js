@@ -121,6 +121,7 @@ function setupIntake() {
     if (!form.reportValidity()) return;
 
     values.set('area', String(Number(values.get('area'))));
+    values.set('language', document.documentElement.lang);
     for (const [key, value] of campaign) values.set(key, value);
     const body = values.toString();
     if (body !== previousBody) {

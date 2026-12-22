@@ -156,13 +156,17 @@ test('independent CRM queue, 429, delivery, replay and expiry', async t => {
   await inbox.alarm();
   assert.equal(calls.mock.callCount(), 3);
   assert.equal(row().state, 'delivered');
-  assert.equal(sent[0][0], 'https://crm.groundzero.uz/api/v1/leads');
+  assert.equal(sent[0][0], 'https://g0.uic-erp.uz/api/v1/leads');
   const body = sent[0][1];
   assert.equal(body.name, form.fullName);
   assert.equal(body.phone, '+998000000000');
   assert.equal(body.utm_source, tags.utm_source);
   assert.equal(body.utm_campaign, tags.utm_campaign);
-  for (const v of [form.company, form.area, form.requestId, 'ad01', 'paid', 'rent']) assert.ok(body.message.includes(v));
+  assert.deepEqual(body, {
+    ...tags, name: form.fullName, phone: '+998000000000', type: 'Лендинг GroundZero Teams',
+    page_url: origin + '/ground-zero-teams/',
+    message: 'Компания: Test Team; Площадь: 35.25 м²; Согласие: да; Источник: metaads',
+  });
   db.exec('UPDATE leads SET created=0');
   await inbox.alarm();
   assert.equal(row(), undefined);
@@ -204,4 +208,26 @@ test('explicit Telegram migration keeps UUID and UTM, delivers exactly once to s
   for (const key of ['source','medium','campaign','content','term']) assert.ok(after.text.includes('utm_'+key+':'));
   assert.ok(after.text.includes(form.requestId));
   assert.equal(db.prepare('select message_id from leads').get().message_id,17);
+});
+
+test('single-ID pilot excludes other leads and uses canonical UZ URL and metaads fallback', async t => {
+  const { db, env, post, inbox, form } = harness();
+  env.CRM_TEST_ID = form.requestId;
+  const sent = [];
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    if (url.includes('telegram.org')) return Response.json({ok:true,result:{message_id:7}});
+    sent.push(JSON.parse(init.body));
+    return Response.json({ok:true,message:'Заявка принята'}, {status:201});
+  });
+  await post({requestId:crypto.randomUUID()});
+  const data = {language:'uz',page_url:'https://example.invalid/'};
+  await post(data);
+  await inbox.alarm();
+  await post(data);
+  await inbox.alarm();
+  assert.equal(sent.length,1);
+  assert.equal(sent[0].page_url, origin + '/ground-zero-teams/uz/');
+  assert.equal(sent[0].utm_source,'metaads');
+  assert.equal(sent[0].message,'Компания: Test Team; Площадь: 35.25 м²; Согласие: да');
+  assert.deepEqual(db.prepare('SELECT id FROM crm_queue').all().map(r=>r.id),[form.requestId]);
 });
