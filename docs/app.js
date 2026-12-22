@@ -11,6 +11,27 @@ const strings = window.GROUND_ZERO_STRINGS || {
   submit: 'Оставить заявку',
 };
 
+// Last tagged visit in this tab. Never combine fields from different campaigns.
+function campaignParams() {
+  const key = 'ground-zero-teams:utm:v1';
+  const read = query => {
+    const source = new URLSearchParams(query);
+    const result = new URLSearchParams();
+    for (const name of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term']) {
+      const value = source.get(name)?.replace(/[\u0000-\u001f\u007f]/g, ' ').trim();
+      if (value) result.set(name, Array.from(value).slice(0, 100).join(''));
+    }
+    return result;
+  };
+  const params = read(location.search);
+  try {
+    if (!params.toString()) return read(sessionStorage.getItem(key) || '');
+    sessionStorage.setItem(key, params.toString());
+  } catch { /* The language link also carries the tags when storage is blocked. */ }
+  return params;
+}
+const campaign = campaignParams();
+
 function setupGallery() {
   const gallery = document.querySelector('.gallery');
   const slides = Array.from(gallery.querySelectorAll('.slide'));
@@ -100,6 +121,7 @@ function setupIntake() {
     if (!form.reportValidity()) return;
 
     values.set('area', String(Number(values.get('area'))));
+    for (const [key, value] of campaign) values.set(key, value);
     const body = values.toString();
     if (body !== previousBody) {
       requestId = crypto.randomUUID();
@@ -208,6 +230,7 @@ function setupNavigation() {
   const progress = header.querySelector('.reading-progress');
   const otherLanguage = header.querySelector('.languages a:not([aria-current])');
   const languageUrl = new URL(otherLanguage.href);
+  languageUrl.search = campaign.toString();
   const mobile = window.matchMedia('(max-width: 760px)');
   function close() {
     header.classList.remove('menu-open');

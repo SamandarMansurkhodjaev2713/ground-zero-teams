@@ -41,3 +41,22 @@ node --test integrations/telegram/worker.test.mjs
 ```
 
 [SQLite Durable Objects на Workers Free](https://developers.cloudflare.com/durable-objects/platform/pricing/) · [Планирование доставки](https://developers.cloudflare.com/durable-objects/api/alarms/)
+
+## Подключение Odoo
+
+В обеих версиях сайта последняя ссылка с непустыми UTM заменяет весь набор в sessionStorage этой вкладки. Переход без меток его сохраняет. При блокировке хранилища метки сохраняются в ссылке смены языка. Лимит каждой метки 100 символов. Telegram получает все пять непустых меток.
+
+По умолчанию CRM_ENABLED выключен. До включения согласуйте доступ с сервера Cloudflare, авторизацию, поля и защиту от дублей. Для Bearer используется секрет CRM_BEARER_TOKEN в Worker. Другой способ авторизации потребует правки sendCrm. Не добавляйте секреты в docs или TOML.
+
+POST https://crm.groundzero.uz/api/v1/leads получает name, phone, utm_source и utm_campaign при наличии. В message идут компания, площадь, согласие, UUID и оставшиеся три метки. Поля branch, type, tariff пока не передаются.
+
+1. После согласования поменяйте CRM_ENABLED на строку "true" в wrangler.toml и опубликуйте Worker. В очередь попадут только новые заявки.
+2. Отправьте одну согласованную тестовую заявку с метками. Сверьте UUID в Telegram, Odoo и crm_queue. Успех требует HTTP 201 и ok=true.
+3. При HTTP 429 предусмотрено до пяти повторов. Состояния rejected и uncertain требуют сверки с Odoo по UUID до ручного повтора. Автоматического повтора при тайм-ауте или 5xx нет до согласования идемпотентности. Срок хранения совпадает со сроком заявки.
+4. Для остановки верните "false" и опубликуйте Worker. Уже ожидающие записи останутся до включения или истечения срока хранения.
+
+Пример проверки без персональных данных
+
+```sql
+SELECT id, state, attempts, http_status, due FROM crm_queue WHERE state <> 'delivered';
+```

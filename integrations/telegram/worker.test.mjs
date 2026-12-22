@@ -8,6 +8,7 @@ function harness() {
   const db = new DatabaseSync(':memory:');
   let alarm = null;
   const storage = {
+    transactionSync: fn => fn(),
     sql: { exec(sql, ...bindings) {
       const rows = db.prepare(sql).all(...bindings);
       return { toArray: () => rows, one: () => { assert.equal(rows.length, 1); return rows[0]; } };
@@ -35,7 +36,7 @@ test('health, unset secrets, origin, CORS and request format', async () => {
   assert.equal(options.headers.get('Access-Control-Allow-Origin'), origin);
   assert.equal((await post({}, { Origin: 'https://other.invalid' })).status, 403);
   assert.equal((await post({}, { 'Content-Type': 'application/json' })).status, 415);
-  assert.equal((await post({ company: 'x'.repeat(8193) })).status, 413);
+  assert.equal((await post({ company: 'x'.repeat(12289) })).status, 413);
   delete env.TELEGRAM_CHAT_ID;
   const health = await worker.fetch(new Request('https://unit.invalid/health'), env);
   assert.deepEqual(await health.json(), { ready: false });
@@ -118,4 +119,70 @@ test('expired undelivered leads are removed before any delivery attempt', async 
   await inbox.alarm();
   assert.equal(tg.mock.callCount(), 0);
   assert.equal(db.prepare('select count(*) as n from leads').get().n, 0);
+});
+
+test('UTM allowlist, Telegram only by default, no historical CRM export', async t => {
+  const { db, env, post, inbox } = harness();
+  const calls = t.mock.method(globalThis, 'fetch', async () => Response.json({ ok: true, result: { message_id: 7 } }));
+  await post({ utm_source: ' insta\ngram ', utm_term: 'a'.repeat(150), fbclid: 'private' });
+  env.CRM_ENABLED = 'true';
+  await inbox.alarm();
+  assert.equal(calls.mock.callCount(), 1);
+  const text = JSON.parse(calls.mock.calls[0].arguments[1].body).text;
+  assert.match(text, /utm_source: insta gram/);
+  assert.match(text, /utm_term: a{100}\n/);
+  assert.ok(!text.includes('private'));
+  assert.equal(db.prepare('SELECT count(*) n FROM crm_queue').get().n, 0);
+});
+
+test('independent CRM queue, 429, delivery, replay and expiry', async t => {
+  const { db, env, post, inbox, form } = harness();
+  env.CRM_ENABLED = 'true';
+  const tags = { utm_source: 'instagram', utm_campaign: 'Офисы', utm_content: 'ad01', utm_medium: 'paid', utm_term: 'rent' };
+  const sent = [];
+  const calls = t.mock.method(globalThis, 'fetch', async (url, init) => {
+    if (url.startsWith('https://api.telegram.org/')) return Response.json({ ok: true, result: { message_id: 8 } });
+    sent.push([url, JSON.parse(init.body)]);
+    return Response.json({ ok: sent.length > 1 }, { status: sent.length === 1 ? 429 : 201 });
+  });
+  await post(tags);
+  await post(tags);
+  const row = () => db.prepare('SELECT * FROM crm_queue').get();
+  await inbox.alarm();
+  assert.equal(row().state, 'pending');
+  assert.ok(row().due > Date.now());
+  db.exec('UPDATE crm_queue SET due=0');
+  await inbox.alarm();
+  await inbox.alarm();
+  assert.equal(calls.mock.callCount(), 3);
+  assert.equal(row().state, 'delivered');
+  assert.equal(sent[0][0], 'https://crm.groundzero.uz/api/v1/leads');
+  const body = sent[0][1];
+  assert.equal(body.name, form.fullName);
+  assert.equal(body.phone, '+998000000000');
+  assert.equal(body.utm_source, tags.utm_source);
+  assert.equal(body.utm_campaign, tags.utm_campaign);
+  for (const v of [form.company, form.area, form.requestId, 'ad01', 'paid', 'rent']) assert.ok(body.message.includes(v));
+  db.exec('UPDATE leads SET created=0');
+  await inbox.alarm();
+  assert.equal(row(), undefined);
+});
+
+test('CRM failures do not repeat Telegram or blindly retry ambiguous results', async t => {
+  const { db, env, post, inbox } = harness();
+  env.CRM_ENABLED = 'true';
+  const statuses = [201, 500, 401, 0];
+  const calls = t.mock.method(globalThis, 'fetch', async url => {
+    if (url.includes('telegram.org')) return Response.json({ ok: true, result: { message_id: 9 } });
+    const status = statuses.shift();
+    if (!status) throw new Error('offline');
+    return Response.json({ ok: false }, { status });
+  });
+  for (let i = 0; i < 4; i++) await post({ requestId: crypto.randomUUID() });
+  await inbox.alarm();
+  await inbox.alarm();
+  assert.equal(calls.mock.callCount(), 8);
+  assert.equal(db.prepare("SELECT count(*) n FROM crm_queue WHERE state='uncertain'").get().n, 3);
+  assert.equal(db.prepare("SELECT count(*) n FROM crm_queue WHERE state='rejected'").get().n, 1);
+  assert.equal(db.prepare('SELECT count(*) n FROM leads WHERE message_id=9').get().n, 4);
 });

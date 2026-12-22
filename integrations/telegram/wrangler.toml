@@ -11,6 +11,7 @@ enabled = true
 invocation_logs = false
 
 [vars]
+CRM_ENABLED = "false"
 ALLOWED_ORIGIN = "https://samandarmansurkhodjaev2713.github.io"
 
 [[durable_objects.bindings]]
