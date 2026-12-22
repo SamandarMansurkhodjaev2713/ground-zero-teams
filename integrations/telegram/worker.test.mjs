@@ -186,3 +186,22 @@ test('CRM failures do not repeat Telegram or blindly retry ambiguous results', a
   assert.equal(db.prepare("SELECT count(*) n FROM crm_queue WHERE state='rejected'").get().n, 1);
   assert.equal(db.prepare('SELECT count(*) n FROM leads WHERE message_id=9').get().n, 4);
 });
+
+test('explicit Telegram migration keeps UUID and UTM, delivers exactly once to successor', async t => {
+  const { db, post, inbox, form } = harness();
+  await post({utm_source:'instagram',utm_medium:'paid',utm_term:'term',utm_campaign:'campaign',utm_content:'content'});
+  const calls = t.mock.method(globalThis, 'fetch', async (_, init) =>
+    JSON.parse(init.body).chat_id === 'dummy-chat'
+      ? Response.json({ok:false,error_code:400,parameters:{migrate_to_chat_id:-1001234567890}}, {status:400})
+      : Response.json({ok:true,result:{message_id:17}}));
+  await inbox.alarm();
+  await inbox.alarm();
+  await inbox.alarm();
+  const [before, after] = calls.mock.calls.map(call => JSON.parse(call.arguments[1].body));
+  assert.equal(calls.mock.callCount(), 2);
+  assert.equal(after.chat_id, '-1001234567890');
+  assert.equal(before.text, after.text);
+  for (const key of ['source','medium','campaign','content','term']) assert.ok(after.text.includes('utm_'+key+':'));
+  assert.ok(after.text.includes(form.requestId));
+  assert.equal(db.prepare('select message_id from leads').get().message_id,17);
+});

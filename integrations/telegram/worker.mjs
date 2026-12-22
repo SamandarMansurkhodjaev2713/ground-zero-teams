@@ -102,6 +102,7 @@ export class LeadInbox {
       due INTEGER, attempts INTEGER NOT NULL DEFAULT 0, state TEXT NOT NULL, http_status INTEGER
     )`);
     this.sql.exec('CREATE INDEX IF NOT EXISTS idx_crm_due ON crm_queue(due)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS telegram_migrations (original TEXT PRIMARY KEY, destination TEXT NOT NULL)');
     this.sql.exec('CREATE INDEX IF NOT EXISTS idx_due ON leads(due)');
     this.sql.exec('CREATE INDEX IF NOT EXISTS idx_ip_created ON leads(ip_key, created)');
     this.sql.exec('CREATE INDEX IF NOT EXISTS idx_created ON leads(created)');
@@ -171,7 +172,17 @@ export class LeadInbox {
     for (const row of rows) {
       // Claim before the network call. A lost response or a restart must not send a second message.
       this.sql.exec('UPDATE leads SET due = NULL, attempts = attempts + 1 WHERE id = ?', row.id);
-      const { messageId, retryAfter, uncertain } = await sendTelegram(row, this.env);
+      const original = this.env.TELEGRAM_CHAT_ID;
+      const chat = this.sql.exec('SELECT destination FROM telegram_migrations WHERE original=?', original).toArray()[0]?.destination || original;
+      const { messageId, retryAfter, uncertain, migrated, reason } = await sendTelegram(row, this.env, chat);
+      if (migrated && migrated !== chat) {
+        // Only Telegram's explicit rejection can authorize a move to the successor supergroup.
+        this.storage.transactionSync(() => {
+          this.sql.exec('INSERT OR REPLACE INTO telegram_migrations(original,destination) VALUES(?,?)', original, migrated);
+          this.sql.exec('UPDATE leads SET due=? WHERE id=? AND message_id IS NULL', Date.now(), row.id);
+        });
+        continue;
+      }
       if (messageId) {
         this.sql.exec('UPDATE leads SET message_id = ? WHERE id = ?', messageId, row.id);
         console.info('ground_zero_telegram_delivered', row.id, messageId);
@@ -181,7 +192,7 @@ export class LeadInbox {
         const backoff = Math.min(360, 2 ** Math.min(row.attempts, 9)) * MINUTE;
         this.sql.exec('UPDATE leads SET due = ? WHERE id = ?',
           Date.now() + Math.max(retryAfter || 0, backoff), row.id);
-        console.warn('ground_zero_telegram_delivery_pending');
+        console.warn('ground_zero_telegram_delivery_pending', reason || 'retry', row.id);
       }
     }
   }
@@ -193,7 +204,7 @@ function tashkentTime(timestamp) {
   return local.slice(0, 10).split('-').reverse().join('.') + ' ' + local.slice(11, 16);
 }
 
-async function sendTelegram(row, env) {
+async function sendTelegram(row, env, chat) {
   if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) return {};
   const lead = JSON.parse(row.payload);
   const text = [
@@ -209,14 +220,22 @@ async function sendTelegram(row, env) {
     const response = await fetch('https://api.telegram.org/bot' + env.TELEGRAM_BOT_TOKEN + '/sendMessage', {
       method: 'POST', redirect: 'manual', signal: controller.signal,
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT_ID, text, link_preview_options: { is_disabled: true } }),
+      body: JSON.stringify({ chat_id: chat, text, link_preview_options: { is_disabled: true } }),
     });
     const data = await response.json().catch(() => null);
     if (response.ok && data?.ok && Number.isSafeInteger(data.result?.message_id)) return { messageId: data.result.message_id };
+    const successor = data?.parameters?.migrate_to_chat_id;
+    if (response.status === 400 && data?.ok === false && data.error_code === 400 &&
+        Number.isSafeInteger(successor) && successor < 0) return { migrated: String(successor) };
     if (data?.error_code === 429 && Number.isSafeInteger(data.parameters?.retry_after)) {
       return { retryAfter: data.parameters.retry_after * 1000 };
     }
-    if (data?.ok === false && [400, 401, 403, 404, 429].includes(data.error_code)) return {};
+    if (data?.ok === false && [400, 401, 403, 404, 429].includes(data.error_code)) {
+      const reason = /kicked/i.test(data.description) ? 'kicked' :
+        /not a member/i.test(data.description) ? 'not_member' :
+        /rights|forbidden to send/i.test(data.description) ? 'permissions' : String(data.error_code);
+      return { reason };
+    }
     console.warn('ground_zero_telegram_unexpected_response', response.status);
   } catch (error) {
     // Transport error messages may contain the bot URL. Log only a fixed diagnostic category.
