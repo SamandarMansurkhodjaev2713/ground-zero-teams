@@ -231,3 +231,25 @@ test('single-ID pilot excludes other leads and uses canonical UZ URL and metaads
   assert.equal(sent[0].message,'Компания: Test Team; Площадь: 35.25 м²; Согласие: да');
   assert.deepEqual(db.prepare('SELECT id FROM crm_queue').all().map(r=>r.id),[form.requestId]);
 });
+
+test('Odoo timeout stays uncertain even after replay and another lead', async t => {
+  const { env, post, inbox, db, form } = harness();
+  env.CRM_ENABLED = 'true';
+  let attempts = 0;
+  t.mock.method(globalThis, 'fetch', async url => {
+    if (url.includes('telegram.org')) return Response.json({ok:true,result:{message_id:8}});
+    if (++attempts === 1) throw new DOMException('Timed out', 'TimeoutError');
+    return Response.json({ok:true}, {status:201});
+  });
+  await post();
+  await inbox.alarm();
+  await post();
+  await post({requestId:crypto.randomUUID()});
+  await inbox.alarm();
+  await inbox.alarm();
+  assert.equal(attempts, 2);
+  const row = db.prepare('SELECT * FROM crm_queue WHERE id=?').get(form.requestId);
+  assert.equal(row.state, 'uncertain');
+  assert.equal(row.due, null);
+  assert.equal(row.attempts, 1);
+});
